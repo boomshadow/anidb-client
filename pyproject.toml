@@ -60,7 +60,7 @@ dev = [
     "mypy==2.4.1",
     "codespell==2.4.3",
     # Reads spec/ADR frontmatter for the INDEX generators (task spec-index / adr-index).
-    "pyyaml==6.0.3",
+    "pyyaml==6.0.4",
 ]
 
 [tool.uv]
