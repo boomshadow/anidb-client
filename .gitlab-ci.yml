@@ -12,7 +12,7 @@
 # never published, so scanning it would gate releases on findings in a build tool that
 # ships to nobody. Dependency scanning covers the surface that does reach users.
 include:
-  - project: 'boomshadow_private/personal/ci-templates'
+  - project: 'boomshadow-dev/personal/ci-templates'
     file:
       - '/templates/sast.yml'
       - '/templates/dependency-scanning.yml'
