@@ -7,7 +7,7 @@
 # correct binary is selected per build platform. Digest verified against Docker Hub,
 # where it is pulled from because Renovate only reads release timestamps there, which
 # the soak needs.
-FROM astral/uv:0.13.9-python3.14-trixie-slim@sha256:da0f1f04404173d7d2fa158112e09624d5a80262efa86c89882b68389dfd44eb
+FROM astral/uv:0.13.10-python3.14-trixie-slim@sha256:b093dbbd7963c765325ecdf866d42915f5327e135569f9dae9c77cac63559bf2
 
 # The virtualenv lives outside /app so that bind-mounting the working tree over /app
 # during development does not shadow it. Without this, `docker compose run` would mask
