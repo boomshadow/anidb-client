@@ -108,6 +108,11 @@ default:
       - .uv-cache
   before_script:
     - uv sync --frozen --group dev
+  # Before the cache is saved, drop the wheels uv downloaded rather than built: re-fetching
+  # them is as fast as unpacking them, so caching them only grows every cache.zip. A job that
+  # sets its own after_script replaces this one and must repeat it.
+  after_script:
+    - uv cache prune --ci
 
 ############################
 # Validate
