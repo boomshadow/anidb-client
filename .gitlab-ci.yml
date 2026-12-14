@@ -350,7 +350,7 @@ build:dist:
 anchor-watch:
   extends: .rules-merge-request-only-no-renovate
   stage: drift-detection
-  image: registry.gitlab.com/boomshadow-public/anchor-watch-image:4.1.2@sha256:7e145371fd85cada1b3d741a9f66ab7e5d3e61e6d954ec67693e5109bc959b53
+  image: docker.io/boomshadow/anchor-watch:4.3.0@sha256:e1902cc27e6f20a23664907687a6828cd7ce6a0d29e0c7b273c90b899b5f1d6d
   needs:
     - job: validate:lockfile
       artifacts: false
