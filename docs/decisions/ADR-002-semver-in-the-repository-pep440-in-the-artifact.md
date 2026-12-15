@@ -19,7 +19,7 @@ So the question is not how to translate between two incompatible schemes. It is 
 
 Two further facts constrain the answer, both properties of this project rather than of Python:
 
-- The pinned toolchain image carries **no git binary** — a deliberate choice, and the reason the spec and ADR index checks are performed inside their generator rather than by diffing the working tree.
+- The pinned toolchain image carries **no git binary** — a deliberate choice.
 - `.git/` is excluded from the Docker build context, so the development image is built without a repository present at all.
 
 ## Decision

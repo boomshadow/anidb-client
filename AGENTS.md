@@ -26,15 +26,19 @@ conventions in the `spec` and `adr` skills).
   here in `src/anidb_client/commands.py` and `responses.py`. The **cache schema** in
   `src/anidb_client/db.py` is *self-enforcing*: it is executed to create the tables, so the
   models are their own definition. When prose disagrees with either, prose is wrong.
-- **Drift detection** — the agent at `.claude/agents/drift-detector.md`. On every change,
-  evaluate all four artifact types and check for drift.
+- **Drift detection** — anchor-watch's `drift-check` CI/CD component, on every merge
+  request except Renovate's (SPEC-008). It runs the anchor-watch image's detector with
+  anchor-watch's default instructions plus this project's additions in
+  [`.anchor-watch/instructions.md`](.anchor-watch/instructions.md), read from the merge
+  request's base commit. On every change, evaluate all four artifact types and check for
+  drift.
 
-> **Running the drift detector (Claude Code sessions):** run it as a **subagent** — the
-> `Agent` tool with `subagent_type: drift-detector` — after making changes. Never run it as
-> a foreground task, and do not use the Node runner locally. That runner
-> (`.claude/agents/scripts/ci-drift-detector.mjs`, executed in the pinned anchor-watch image)
-> exists only to drive the *same* agent headlessly in CI, where there is no interactive
-> session. Locally, you are the session — spawn the subagent directly.
+> **Running the drift detector locally:** commit first, then run `anchor-watch-local drift`
+> (anchor-watch's local plug, `bin/anchor-watch-local` in
+> [anchor-watch](https://github.com/boomshadow/anchor-watch)). It runs CI's own check in the
+> anchor-watch image, with your own `claude` as the engine, from where the branch left
+> `main` to `HEAD`. It needs Docker and Claude Code on the host, and takes no prompt: read
+> what it reports.
 
 Read the index, not every file — load the full spec/ADR only when a change touches its
 domain. Edit artifacts **in place** (living documents); never add "superseded" sections.
@@ -56,7 +60,7 @@ hold authority — when the two disagree, fix the README.
 | Title matching & external mapping — fuzzy scoring against AniDB's anime-titles export with the threshold as a parameter (lowered for filename-derived guesses) and only the top result becoming an `Anime`; unresolvable title ambiguity; ISO-639 language normalisation; Anime-Lists mapping to TVDB (tv only) / TMDB (tv and movie) / IMDB (movie only) with list-valued movie ids selected per episode; episode mapping's three mechanisms in priority order (per-episode map, start/end range with offset, anime-level default season+offset), season-zero banding for specials, episodes mapped to zero meaning no mapping, part-number and list-valued results, and the movie-parts ragged edge; fanart.tv's two preconditions, empty-list-not-raise, and partial-result handling | [SPEC-005](docs/specs/SPEC-005-title-matching-and-external-mapping.md) |
 | Configuration & credentials — `init()` as the single entry point and the database URL as its only required argument, with `connect()` beside it as the optional third lifecycle call that opens the lazily-established session at startup instead of on the first request -- idempotent, bounded by the caller's own patience rather than only the protocol's (a different quantity from the per-command timeout that drives the sweep and the retry budget, and never to be conflated with it, with an abandoned wait leaving the handshake to settle for the next caller to join), no extra traffic in the ordinary case, and deliberately not a pollable health check, because here a `ping()` is metered by something that bans; with an in-memory SQLite URL refused outside `db_only` and the cache pool's size exposed as an argument; three credential arrangements (direct, netrc, or `db_only` which must not demand them); exact netrc machine-name sets for AniDB credentials, database credentials (hostname only — no port, no IPv6 brackets, case-insensitive) and the fanart key; database password injection only when the URL has none, only when the credential belongs to the URL's user, rebuilt structurally with percent-encoding rather than string surgery; registered client identity deliberately unrelated to the distribution version; encryption key; a pinned outgoing UDP source port rather than a fresh one per call, because AniDB meters the address a datagram arrives from; a replaceable rate limiter so the pacing and ban state can outlive the process, seeded with durations rather than instants because a monotonic deadline does not survive the process that produced it, and refusing incoherent state rather than repairing it; logging setup with AUTH contents never logged; the per-socket-operation HTTP timeout; a second `init()` refused rather than ignored or rebuilt; an all-or-nothing construction that acquires the cache before the transport so a failure leaves nothing bound; `close()` as the shutdown that gives back the transport, the connection pool, the fanart key and the pinned source port, and that leaves the library able to start again | [SPEC-006](docs/specs/SPEC-006-configuration-and-credentials.md) |
 | Coding style & conventions — Docker-native development with no host Python toolchain and the Taskfile as the developer-command entry point; a current-rather-than-conservative interpreter floor, restated to ruff and mypy and carried in the pinned image tag rather than derived; ruff for format+lint; **mypy under global `strict`** across every module, with the two exemptions it does keep named and reasoned in `pyproject.toml`, and repository tooling inside that scope rather than beside it; a coverage floor that tracks work rather than scope; codespell and its "real words that look like typos" ignore list; pin-and-verify supply chain (exact pins, hashed `uv.lock`, the 14-day soak declared to the *resolver* not just to Renovate, digest-pinned base image by index); the no-network test discipline enforced by the suite itself rather than the runner; injected clocks; PostgreSQL-marked tests re-run as an explicit gate so a silent skip cannot pass; the ratcheting coverage floor | [SPEC-007](docs/specs/SPEC-007-coding-style-and-conventions.md) |
-| CI pipeline & security scanning — six stages (validate/test/build/security/drift-detection/publish); lockfile and spec/ADR INDEX freshness gates; lint/typecheck/test against a real PostgreSQL service; wheel+sdist built once and carried to publish; shared `ci-templates` Semgrep/Grype/exception-audit consumed from their default branch with a daily rescan schedule; **no container scanning** (the deliverable is a wheel, the image is a harness); MR-only, no-Renovate `anchor-watch` drift gate that does not allow failure; conventional-commit grammar checked on MR titles and on the subjects reaching `main`; tag-only PyPI publish over OIDC trusted publishing, gated behind validate, test and build, with the security stage empty on a tag because the scanners run on merge requests, the default branch and the schedule instead | [SPEC-008](docs/specs/SPEC-008-ci-pipeline-and-security-scanning.md) |
+| CI pipeline & security scanning — six stages (validate/test/build/security/drift-detection/publish); lockfile and spec/ADR INDEX freshness gates, the index check from anchor-watch's `index-check` component and kept on tags; lint/typecheck/test against a real PostgreSQL service; wheel+sdist built once and carried to publish; shared `ci-templates` Semgrep/Grype/exception-audit consumed from their default branch with a daily rescan schedule; **no container scanning** (the deliverable is a wheel, the image is a harness); MR-only, no-Renovate `anchor-watch` drift gate from anchor-watch's `drift-check` component that does not allow failure; conventional-commit grammar checked on MR titles and on the subjects reaching `main`; tag-only PyPI publish over OIDC trusted publishing, gated behind validate, test and build, with the security stage empty on a tag because the scanners run on merge requests, the default branch and the schedule instead | [SPEC-008](docs/specs/SPEC-008-ci-pipeline-and-security-scanning.md) |
 | Release & publication — maturity stated to the index in the package metadata rather than derived from the version; the version declared once in the package in SemVer and normalised to PEP 440 only in the built artifact; the release tag grammar, admitting `alpha`/`beta`/`rc` pre-releases alone and refusing build metadata, with a refusal that names the spelling that would have worked; the permanence of tags and published versions and the fix-forward rule that follows from it; a gate applied on both sides of the tag that checks legality and that the artifacts carry the version implied, and that fails loudly on a malformed tag rather than matching no job at all; upload over OIDC trusted publishing with no stored credential and the four claims PyPI actually verifies; release notes carried on the release pages rather than in a changelog file, half generated from the commits and half written, with merge commits as the only thing filtered out, and scoped back to the last final release rather than the last tag so pre-release notes are cumulative and a final announces the whole body of work; the conventional-commit grammar checked on both sides of the squash and the accepted type vocabulary held against the routing table in both directions, so a type nothing routes cannot fall silently into the catch-all; a release cut locally behind preflight conditions that read the default branch's newest *push* pipeline rather than a security schedule that runs no tests, with the version bump verified before it is pushed and the build cache keyed on the version file so the bump is not silently cached away; what a pre-release means to a consumer | [SPEC-009](docs/specs/SPEC-009-release-and-publication.md) |
 
 ## Working Agreement
@@ -64,9 +68,10 @@ hold authority — when the two disagree, fix the README.
 ### Docker-Native Development
 
 Everything runs inside Docker. The host needs Docker and [Task](https://taskfile.dev) and
-nothing else — no Python, no uv, no ruff, no pytest. Because this project is a library with
-no long-running service, the dev container is one-shot: `docker compose run --rm dev`, which
-the Taskfile wraps.
+nothing else — no Python, no uv, no ruff, no pytest — except that running the drift check
+locally with `anchor-watch-local` also needs Claude Code, its engine (SPEC-007). Because
+this project is a library with no long-running service, its containers are one-shot,
+started by the Taskfile.
 
 ```bash
 # YES — through the Taskfile, which runs in the container
@@ -78,8 +83,9 @@ pytest
 uv run mypy
 ```
 
-Simple filesystem operations (ls, cat, mkdir) and docker compose / Task itself are the only
-things that run directly on the host.
+Simple filesystem operations (ls, cat, mkdir), docker compose / Task itself, and
+`anchor-watch-local` (which runs the anchor-watch image) are the only things that run
+directly on the host.
 
 ### Taskfile
 
@@ -135,6 +141,11 @@ the last one cannot be undone. See SPEC-009 for the full rules, ADR-002 for why 
 the artifact spell the version differently, and ADR-004 for why the release runs here rather
 than in CI.
 
+### Branching
+
+Trunk-based: `main` is the only long-lived branch, and feature branches merge back through
+GitLab merge requests, squashed.
+
 ### The MR Title Is a Line of the Release Notes
 
 This project keeps no `CHANGELOG.md` — the GitHub and GitLab release pages are the
@@ -184,6 +195,7 @@ tests/integration/  Needs a real PostgreSQL or the fake server
 tests/fake_anidb.py Loopback stand-in for the AniDB UDP API    → SPEC-007
 tests/schema_snapshot.py    Renders the schema as DDL          → SPEC-003
 tests/schema_snapshots/     The stored DDL, per backend        → SPEC-003
+.anchor-watch/      The drift detector's project-specific additions → SPEC-008
 docs/specs/         Behavioral specs + auto-generated INDEX
 docs/decisions/     ADRs + auto-generated INDEX
 cliff.toml          Shape of a generated release note          → SPEC-009

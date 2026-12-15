@@ -1,8 +1,8 @@
 ---
 title: "Coding Style and Conventions"
-description: "House coding conventions for anidb-client: Docker-native development with no host Python toolchain, the Taskfile as the developer-command entry point, a current-rather-than-conservative interpreter floor restated to ruff, to mypy and in the pinned image tag rather than derived, ruff for formatting and linting, mypy under global strict with its two documented exemptions and repository tooling inside its scope rather than beside it, the distribution declaring itself typed so that strictness survives the packaging boundary and a consumer needs no waiver to read the annotations, the data layer written in SQLAlchemy 2.0 idiom rather than 1.x, codespell, the pin-and-verify supply-chain posture (exact pins, hashed uv.lock, a 14-day soak declared to the resolver, a digest-pinned base image), the no-network testing discipline enforced by the suite itself rather than by the runner, and the ratcheting coverage floor."
+description: "House coding conventions for anidb-client: Docker-native development with no host Python toolchain, the Taskfile as the developer-command entry point, a current-rather-than-conservative interpreter floor restated to ruff, to mypy and in the pinned image tag rather than derived, ruff for formatting and linting, mypy under global strict with its two documented exemptions and repository tooling inside its scope rather than beside it, the distribution declaring itself typed so that strictness survives the packaging boundary and a consumer needs no waiver to read the annotations, the data layer written in SQLAlchemy 2.0 idiom rather than 1.x, codespell, the pin-and-verify supply-chain posture (exact pins, hashed uv.lock, a 14-day soak declared to the resolver, a digest-pinned base image, and anchor-watch's components pinned by immutable release tag), the no-network testing discipline enforced by the suite itself rather than by the runner, and the ratcheting coverage floor."
 status: accepted
-tags: [coding-style, conventions, python, interpreter-floor, requires-python, target-version, ruff, mypy, strict, type-annotations, py-typed, pep-561, typed-distribution, classifiers, scripts, tooling, sqlalchemy, mapped-column, select, codespell, docker-native, taskfile, uv, uv-lock, supply-chain, pin-and-verify, soak, digest-pin, editorconfig, testing, network-guard, fake-server, coverage, coverage-floor, postgres-marker, flaky-tests, thread-safety]
+tags: [coding-style, conventions, python, interpreter-floor, requires-python, target-version, ruff, mypy, strict, type-annotations, py-typed, pep-561, typed-distribution, classifiers, scripts, tooling, sqlalchemy, mapped-column, select, codespell, docker-native, taskfile, uv, uv-lock, supply-chain, pin-and-verify, soak, digest-pin, anchor-watch, editorconfig, testing, network-guard, fake-server, coverage, coverage-floor, postgres-marker, flaky-tests, thread-safety]
 ---
 
 # Coding Style and Conventions
@@ -11,7 +11,9 @@ This spec is the signpost for how code is written and checked here. The enforcin
 
 ## Docker-native development
 
-Everything runs inside a container. The host is expected to have Docker and [Task](https://taskfile.dev) and nothing else — no Python, no uv, no ruff, no pytest. Because this project is a library with no long-running service, the dev container is one-shot: commands run through `docker compose run --rm`, which the Taskfile wraps.
+Everything runs inside a container. The host is expected to have Docker and [Task](https://taskfile.dev) and nothing else — no Python, no uv, no ruff, no pytest. Because this project is a library with no long-running service, its containers are one-shot, started by the Taskfile.
+
+The one exception is optional: running the drift check locally. `anchor-watch-local`, anchor-watch's local plug, runs the check in the anchor-watch image and uses the developer's own Claude Code on the host as its engine, so a developer who runs it needs Claude Code as well. CI runs the same check without it (SPEC-008).
 
 The Taskfile is the line of truth for developer commands. `task --list` is the discoverable surface, and `task check` runs what CI runs. When a common operation appears, it gets a task.
 
@@ -61,6 +63,7 @@ Every external input is pinned to an exact version and verified.
 - **Dependencies are pinned exact and hash-locked.** Direct dependencies name exact versions in `pyproject.toml`; `uv.lock` carries the resolved set with integrity hashes. Installs run frozen and never resolve at build time, so CI, the container and a developer's machine get identical trees.
 - **The 14-day soak is declared to the resolver, not just to the bot.** Renovate's release-age filter governs the updates it *proposes*, but a bot-side filter does not reach a lockfile refresh, which is delegated to the package manager — so transitive dependencies could otherwise land the day they are published. Declaring the window in `pyproject.toml` applies it to every resolution instead. A package that must be held younger than the window gets a dated per-package exception, so the waiver reads as deliberate on inspection rather than persisting silently.
 - **The base image is digest-pinned**, to the image index rather than a per-arch child so the right binary is selected per build platform.
+- **anchor-watch's CI/CD components, and the image they run, are pinned by release tag.** A component is included at an anchor-watch release, and runs the anchor-watch image of that same release by its tag. anchor-watch's release tags, on its repositories and on Docker Hub, are immutable, so a version names exactly one image, and each release's notes list its digest for verification ([anchor-watch ADR-006](https://github.com/boomshadow/anchor-watch/blob/main/docs/decisions/ADR-006-release-model.md)). An image this project runs directly, as the Taskfile's anchor-watch image does, is still pinned by tag and digest.
 
 ## Testing
 
