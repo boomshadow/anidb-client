@@ -17,13 +17,26 @@ include:
       - '/templates/sast.yml'
       - '/templates/dependency-scanning.yml'
       - '/templates/exception-audit.yml'
+  # Anchored Development tooling from anchor-watch's GitLab CI/CD components, pinned to one
+  # release (https://github.com/boomshadow/anchor-watch). Each runs the anchor-watch image
+  # at that same version, which is pinned by its immutable release tag rather than a
+  # digest (SPEC-007, anchor-watch ADR-006). Central Renovate proposes the next release.
+  # The overrides that keep this project's gating are the `index-check` and
+  # `anchor-watch` jobs further down. See SPEC-008.
+  - component: gitlab.com/boomshadow-dev/anchor-watch/index-check@5.0.0
+    inputs:
+      stage: validate
+  - component: gitlab.com/boomshadow-dev/anchor-watch/drift-check@5.0.0
+    inputs:
+      stage: drift-detection
+      skip_renovate: true
 
 stages:
   - validate
   - test
   - build
   - security
-  - drift-detection   # Anchored Development anchor-watch (MR-only)
+  - drift-detection   # Anchored Development anchor-watch (MR-only, never Renovate's)
   - publish
 
 # Pinned uv image (Python 3.14 + uv) shared by every job below. Index digest verified
@@ -82,17 +95,6 @@ default:
   rules:
     - if: $CI_COMMIT_TAG =~ /^v/
 
-# Merge requests only, and never for Renovate's branches. Used by the drift gate: drift is
-# a pre-merge check rather than something to run on every branch push, and a dependency
-# bump is not a behavioural change to anchor against the specs. All Renovate branches are
-# prefixed `renovate/`; its MRs are matched by source-branch name, since
-# `$CI_COMMIT_BRANCH` is undefined in a merge_request_event pipeline.
-.rules-merge-request-only-no-renovate:
-  rules:
-    - if: $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^renovate\//
-      when: never
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-
 # Shared uv setup. The cache is keyed on uv.lock, so it is reused until a dependency
 # actually changes. `--frozen` makes the job fail if uv.lock is out of date with
 # pyproject.toml rather than quietly resolving something different from local runs.
@@ -129,29 +131,15 @@ validate:lockfile:
   script:
     - uv lock --check
 
-# Validate spec/ADR frontmatter and confirm the committed INDEX files are current. `--check`
-# rebuilds each index from the frontmatter and fails if it differs from what was committed --
-# i.e. the author changed a spec or ADR without re-running the generator -- without writing
-# anything. The comparison lives in the generator rather than being a `git diff` here because
-# this image is a Python toolchain and carries no git; installing one to compare two strings
-# would put an unpinned apt package in the supply chain for no gain. The generators need
-# pyyaml, which is in the dev group, so these reuse the same synced environment as every
-# other job rather than needing a second image. See SPEC-000 and SPEC-008.
-validate:spec-index:
-  extends:
-    - .uv-job
-    - .rules-always
-  stage: validate
-  script:
-    - uv run --frozen python .claude/skills/spec/scripts/generate_index.py --check
-
-validate:adr-index:
-  extends:
-    - .uv-job
-    - .rules-always
-  stage: validate
-  script:
-    - uv run --frozen python .claude/skills/adr/scripts/generate_index.py --check
+# Validate spec/ADR frontmatter and confirm the committed INDEX files are current: the
+# `index-check` job from the anchor-watch component runs `anchor-watch index --check` in the
+# anchor-watch image, which rebuilds both indexes from the frontmatter and fails if either
+# differs from what was committed, without writing anything. Nothing is installed for it.
+#
+# The component's own rules skip tag pipelines; this project keeps the check on tags too, so
+# the publish job stays gated behind an index check of the tagged commit (SPEC-008).
+index-check:
+  rules: !reference [.rules-always, rules]
 
 # Conventional-commit enforcement, split across two jobs because squash-on-merge means
 # the text that becomes history is not the text on the branch.
@@ -337,26 +325,20 @@ build:dist:
 # Drift detection
 ############################
 # Anchored Development enforcement (SPEC-000): compares the MR diff against the specs, ADRs,
-# tests and navigation aids and fails the pipeline if they have drifted apart. MR-only, and
-# never on renovate branches -- see .rules-merge-request-only-no-renovate above. Runs in the
-# pinned anchor-watch image (Node + Claude Agent SDK), which drives the same agent defined at
-# .claude/agents/drift-detector.md that a local session spawns as a subagent. Requires the
-# CLAUDE_CODE_OAUTH_TOKEN project CI/CD variable for the Agent SDK to authenticate.
+# tests and navigation aids and fails the pipeline if they have drifted apart. The job comes
+# from anchor-watch's `drift-check` component, which runs `anchor-watch drift` in the
+# anchor-watch image: merge requests only (the component's default), and never for
+# Renovate's branches (`skip_renovate`). The detector's default instructions ship in the
+# image; this project's own additions are `.anchor-watch/instructions.md`, read from the
+# merge request's base commit. Requires the CLAUDE_CODE_OAUTH_TOKEN group CI/CD variable.
 #
 # This is the one job that costs a model run, so it waits on the checks that actually fail a
 # pipeline -- validate and test -- and not on the scanners, which it runs alongside instead.
-# `GIT_DEPTH: 0` because it diffs against the merge-request base commit, which the default
-# shallow clone is not guaranteed to contain.
 anchor-watch:
-  extends: .rules-merge-request-only-no-renovate
-  stage: drift-detection
-  image: docker.io/boomshadow/anchor-watch:4.3.0@sha256:e1902cc27e6f20a23664907687a6828cd7ce6a0d29e0c7b273c90b899b5f1d6d
   needs:
     - job: validate:lockfile
       artifacts: false
-    - job: validate:spec-index
-      artifacts: false
-    - job: validate:adr-index
+    - job: index-check
       artifacts: false
     - job: validate:mr-title
       artifacts: false
@@ -366,10 +348,6 @@ anchor-watch:
       artifacts: false
     - job: test
       artifacts: false
-  variables:
-    GIT_DEPTH: 0
-  script:
-    - node .claude/agents/scripts/ci-drift-detector.mjs
   allow_failure: false
 
 ############################

@@ -55,23 +55,21 @@ After any ADR creation, edit, rename, or deletion.
 
 ### How to Run
 
-This project is Docker-native — do not install Python or pyyaml on the host. The generator runs inside the dev container, where `pyyaml` is part of the `dev` dependency group:
+This project is Docker-native — nothing is installed on the host for this. The validator is `anchor-watch index`, run in the anchor-watch image the Taskfile pins (the same release the CI components use):
 
 ```bash
-task adr-index
+task index
 ```
 
-That wraps `docker compose run --rm dev uv run --frozen python .claude/skills/adr/scripts/generate_index.py`.
+It validates the specs and the ADRs together and regenerates both `docs/specs/INDEX.md` and `docs/decisions/INDEX.md`. `task index:check` writes nothing and fails if either committed index is out of date — the check CI runs.
 
 ### What It Does
 
-1. **Validates** all `ADR-*.md` files in `docs/decisions/` — checks filename format, unique numbers, YAML frontmatter presence and parseability, required fields (`title`, `description`, `status`, `tags`), status values, that tags are a list of lowercase strings, and required body sections (`Context`, `Decision`, `Consequences`). Each problem is reported against its file, and checking continues across the remaining files.
-2. **Generates** `docs/decisions/INDEX.md` — but only if validation passes with zero errors.
-
-Passing `--check` validates and rebuilds the index in memory but writes nothing, failing instead if the committed file is out of date. That is the mode CI runs; `task index:check` runs both checks locally.
+1. **Validates** all `ADR-*.md` files in `docs/decisions/` — filename format, unique numbers, frontmatter presence and its flat shape (anything outside it is rejected with the file and line rather than guessed at), required fields (`title`, `description`, `status`, `tags`), status values, and that tags are a list of lowercase strings, and the required body sections (`Context`, `Decision`, `Consequences`). Every problem is reported against its file, and checking continues across the remaining files.
+2. **Generates** `docs/decisions/INDEX.md` — and `docs/specs/INDEX.md` alongside it — but only if validation passes with zero errors.
 
 ### On Failure
 
-If the script exits non-zero, fix the reported errors before proceeding.
+If the command exits non-zero, fix the reported errors before proceeding.
 
-**Draft status errors are never pre-existing conditions to ignore.** If the validator reports `status is 'draft' (signals incomplete work)`, the current session must resolve it. Verify the ADR reflects current codebase reality, set `status: accepted`, and re-run the validator.
+**Draft status errors are never pre-existing conditions to ignore.** If the validator reports `status is draft, which signals incomplete work`, the current session must resolve it. Verify the ADR reflects current codebase reality, set `status: accepted`, and re-run the validator.

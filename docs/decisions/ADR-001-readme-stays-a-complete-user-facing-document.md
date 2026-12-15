@@ -43,7 +43,7 @@ Three alternatives were considered and rejected.
 
 The same behavior is described in two places, so a behavioral change has two documents to update rather than one. This is the real cost, and it is the cost that Anchored Development exists to warn about. It is bounded by the specs holding authority — a conflict has a defined winner, so reconciling one is a mechanical edit rather than an investigation — and by the drift gate seeing both files.
 
-The drift detector needs to know about this decision or it will report the overlap itself as a finding on every change that touches both. That instruction lives in the detector's own rules, which makes this ADR load-bearing rather than merely explanatory.
+The drift detector needs to know about this decision or it will report the overlap itself as a finding on every change that touches both. That instruction lives in this project's additions to the detector's instructions, `.anchor-watch/instructions.md`, which makes this ADR load-bearing rather than merely explanatory.
 
 The PyPI page stays a complete description of the package, and adopting Anchored Development is invisible to users installing from PyPI.
 

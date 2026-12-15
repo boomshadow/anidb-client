@@ -11,6 +11,11 @@ vars:
   # --frozen: never re-resolve from inside a task. The lockfile is the contract; if it
   # is out of date the command fails loudly instead of silently drifting from CI.
   UV: uv run --frozen
+  # The anchor-watch image that generates and checks the spec and ADR indexes, the same
+  # release the CI components pin. Run directly here, so pinned by tag and digest.
+  ANCHOR_WATCH_IMAGE: docker.io/boomshadow/anchor-watch:5.0.0@sha256:7b9d04578ee8a961430a2776aca910cb1e99b6f1e5338b477491d8c72a88a11a
+  # anchor-watch runs as the invoking user, with the repository mounted as its working directory.
+  ANCHOR_WATCH: docker run --rm -u "$(id -u):$(id -g)" -v "{{.ROOT_DIR}}:/repo" -w /repo {{.ANCHOR_WATCH_IMAGE}} anchor-watch
 
 tasks:
   default:
@@ -78,27 +83,15 @@ tasks:
       - task: typecheck
       - task: test:cov
 
-  spec-index:
-    desc: Validate specs and regenerate docs/specs/INDEX.md
-    cmds:
-      - "{{.RUN}} {{.UV}} python .claude/skills/spec/scripts/generate_index.py"
-
-  adr-index:
-    desc: Validate ADRs and regenerate docs/decisions/INDEX.md
-    cmds:
-      - "{{.RUN}} {{.UV}} python .claude/skills/adr/scripts/generate_index.py"
-
   index:
-    desc: Regenerate both the spec and ADR indexes
+    desc: Validate spec/ADR frontmatter and regenerate both INDEX.md files
     cmds:
-      - task: spec-index
-      - task: adr-index
+      - "{{.ANCHOR_WATCH}} index"
 
   index:check:
     desc: Verify both indexes match the spec/ADR frontmatter (what CI checks; writes nothing)
     cmds:
-      - "{{.RUN}} {{.UV}} python .claude/skills/spec/scripts/generate_index.py --check"
-      - "{{.RUN}} {{.UV}} python .claude/skills/adr/scripts/generate_index.py --check"
+      - "{{.ANCHOR_WATCH}} index --check"
 
   schema-snapshot:
     desc: Regenerate the DDL snapshots in tests/schema_snapshots (read the diff -- it is the schema change)
