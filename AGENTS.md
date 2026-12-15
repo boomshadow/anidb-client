@@ -14,8 +14,8 @@ duplicate them. When you need to know *what the system does*, read the relevant 
 
 This project follows [Anchored Development](docs/specs/SPEC-000-anchored-development.md):
 four interconnected artifact types — code, tests, specs, ADRs — kept anchored to reality.
-Read SPEC-000 before writing specs or ADRs; the writing rules live there (with project
-conventions in the `spec` and `adr` skills).
+Read SPEC-000 before writing specs or ADRs; the writing rules live there, and this
+project's own conventions in [Writing specs and ADRs](#writing-specs-and-adrs) below.
 
 - **Specs** (`docs/specs/`, index [`INDEX.md`](docs/specs/INDEX.md)) — behavioral
   expectations by domain. They describe behavior and point at the code.
@@ -40,6 +40,12 @@ conventions in the `spec` and `adr` skills).
 > `main` to `HEAD`. It needs Docker and Claude Code on the host, and takes no prompt: read
 > what it reports.
 
+- **Skills** — the `spec`, `adr` and `drift-check` skills come from anchor-watch's Claude
+  Code plugin, `anchored-development`, which `.claude/settings.json` enables at an
+  anchor-watch release. Trust the folder, then install it once with
+  `claude plugin install anchored-development@anchor-watch --scope project`. The skills read
+  this file for the project's conventions below.
+
 Read the index, not every file — load the full spec/ADR only when a change touches its
 domain. Edit artifacts **in place** (living documents); never add "superseded" sections.
 
@@ -47,6 +53,42 @@ domain. Edit artifacts **in place** (living documents); never add "superseded" s
 user-facing reference content instead of being reduced to a navigation aid: it is the
 package's PyPI long description. Overlap between it and the specs is intended. The specs
 hold authority — when the two disagree, fix the README.
+
+### Writing specs and ADRs
+
+SPEC-000 holds the writing and lifecycle rules. This project adds:
+
+- **Specs describe observable behavior** — what a caller of the library perceives — not how
+  the Python achieves it. If a developer could reasonably change a detail during normal
+  development without a spec amendment, it is too specific for the spec.
+  - Too prescriptive: "`update_if_old()` computes `weeks_old = age // timedelta(weeks=1)`,
+    loops multiplying `refresh_probability` by 1.5, then calls `random.randint(1, 100)`."
+  - Observable: "Cached data is never refreshed more than once a day. Past that, the chance
+    of a refresh starts at nothing in the first week and grows with age, so a large cache
+    warms up gradually instead of expiring all at once."
+- **The AniDB UDP API is an external contract.** Its command grammar, response codes and
+  field names are AniDB's. Specs may name that vocabulary — response code `330`, the
+  `MYLISTADD` command, the `ed2k` identifier — because it ties the spec to the contract the
+  code must satisfy, but they never restate the protocol as though this project defined it.
+- **The cache schema in `src/anidb_client/db.py` is self-enforcing.** Specs point at it
+  rather than re-listing columns, and cover what it cannot express: freshness policy, when
+  a fetch is triggered, what happens on a failed lookup.
+- **Write an ADR only for a real decision.** The bar is SPEC-000's question: would a capable
+  engineer new to this codebase likely propose a different approach, and would that be a
+  problem? An ADR that restates what the code obviously does is overhead, not rigor. An ADR
+  that describes domain behavior (state machines, protocols, lifecycles) is really a spec:
+  put the behavior in the spec and keep the ADR to the why.
+- **ADR Decision sections name the specific choice** — the tool, the pattern, the trade-off,
+  and the rejected alternatives with why. Consequences describe what changes for the team and
+  the system's behavior, as structural outcomes, never claims about other files' current
+  state.
+- **One coherent current decision, no history.** There is no "Deviations" section: when the
+  implementation diverges, edit Decision and Consequences in place. When a decision reverses,
+  fold the abandoned approach into the rejected alternatives with the evidence that settled
+  it, rather than describing it as something the system used to do.
+- **Regenerate the indexes** after any spec or ADR change with `task index`; `task
+  index:check` is the check CI runs. A `draft` status the generator reports is never
+  pre-existing to ignore: resolve it to `accepted` once the document matches the code.
 
 ### Domain map — read the spec before changing the code
 
@@ -69,7 +111,8 @@ hold authority — when the two disagree, fix the README.
 
 Everything runs inside Docker. The host needs Docker and [Task](https://taskfile.dev) and
 nothing else — no Python, no uv, no ruff, no pytest — except that running the drift check
-locally with `anchor-watch-local` also needs Claude Code, its engine (SPEC-007). Because
+locally with `anchor-watch-local`, directly or through the plugin's skills, also needs
+Claude Code, its engine (SPEC-007). Because
 this project is a library with no long-running service, its containers are one-shot,
 started by the Taskfile.
 
@@ -200,4 +243,5 @@ docs/specs/         Behavioral specs + auto-generated INDEX
 docs/decisions/     ADRs + auto-generated INDEX
 cliff.toml          Shape of a generated release note          → SPEC-009
 .claude/skills/publish/  The /publish release procedure        → SPEC-009/ADR-004
+.claude/settings.json    Enables anchor-watch's Claude Code plugin → SPEC-007
 ```
