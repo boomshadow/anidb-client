@@ -23,10 +23,10 @@ include:
   # digest (SPEC-007, anchor-watch ADR-006). Central Renovate proposes the next release.
   # The overrides that keep this project's gating are the `index-check` and
   # `anchor-watch` jobs further down. See SPEC-008.
-  - component: gitlab.com/boomshadow-dev/anchor-watch/index-check@5.1.0
+  - component: gitlab.com/boomshadow-dev/anchor-watch/index-check@5.3.1
     inputs:
       stage: validate
-  - component: gitlab.com/boomshadow-dev/anchor-watch/drift-check@5.1.0
+  - component: gitlab.com/boomshadow-dev/anchor-watch/drift-check@5.3.1
     inputs:
       stage: drift-detection
       skip_renovate: true
