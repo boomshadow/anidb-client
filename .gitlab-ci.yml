@@ -44,14 +44,14 @@ stages:
 # soak needs), and the same one the Dockerfile pins so local and CI runs use an
 # identical toolchain.
 .uv-image: &uv_image >-
-  astral/uv:0.13.10-python3.14-trixie-slim@sha256:b093dbbd7963c765325ecdf866d42915f5327e135569f9dae9c77cac63559bf2
+  astral/uv:0.13.13-python3.14-trixie-slim@sha256:5a81133c178ad30d16e45cf046d3ae4f28ca050d2858cdee8dd2a7b4cc83024e
 
 # The same uv, Python and Debian release as above, on the full base rather than the slim
 # one -- so it carries `git`, which the slim variant does not. Exactly one job needs it:
 # reading the subjects of the commits a push added. Renovate's "uv toolchain image" group
 # matches this repository too, so both digests move together and cannot drift apart.
 .uv-image-git: &uv_image_git >-
-  astral/uv:0.13.10-python3.14-trixie@sha256:65557d27bba9d043ce89a7f1ef82bfdaffb1ce45f5e81fce1efd085050673154
+  astral/uv:0.13.13-python3.14-trixie@sha256:cf0677fc94d3d7b1773ff54c731f01e84b4aa7161026fe577d52925a199d0a2f
 
 # Run a merge-request pipeline for MRs; otherwise a branch pipeline -- but never both for
 # the same branch at once (avoids duplicate pipelines when a branch has an open MR).
